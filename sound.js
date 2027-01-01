@@ -8,7 +8,12 @@ registerProcessor('arcanum', class extends AudioWorkletProcessor {
     this.h = e.ar_sound_open(sampleRate, o.seed)
     this.p = e.blood_alloc(1024 * 8, 16) >>> 0
     for (const m of o.first) e.ar_sound_tell(this.h, ...m)
-    this.port.onmessage = ({ data }) => e.ar_sound_tell(this.h, ...data)
+    this.port.onmessage = ({ data }) => {
+      if (!data.cards) return e.ar_sound_tell(this.h, ...data)
+      const n = data.cards.length, p = e.blood_alloc(n * 4, 16) >>> 0
+      new Float32Array(e.memory.buffer, p, n).set(data.cards)
+      e.ar_sound_cards(this.h, p, n); e.blood_free(p, n * 4)
+    }
   }
   process(_, [out]) {
     const n = out[0].length

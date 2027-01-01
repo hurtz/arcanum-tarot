@@ -6,8 +6,19 @@ self.onmessage = async ({ data: m }) => {
   try {
     const photo = m.scan ? await scan(m.scan, m.w, m.h) : null
     const out = paint(wasm, m, photo)
-    self.postMessage({ id: m.id, a: out[0], b: out[1] }, [out[0].buffer, out[1].buffer])
+    const a = shrink(out[0], m.w, m.h), b = shrink(out[1], m.w, m.h)
+    self.postMessage({ id: m.id, sides: [a, b] }, [...a, ...b].map((x) => x.buffer))
   } catch (err) { self.postMessage({ id: m.id, error: String(err) }) }
+}
+// The same picture at every smaller size. Done here so the page never has to stop and do it.
+function shrink(px, w, h) {
+  const out = [px]
+  while (w > 1 || h > 1) {
+    const from = out.at(-1), W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), to = new Uint8Array(W * H * 4), right = w > 1 ? 4 : 0, down = h > 1 ? w * 4 : 0
+    for (let y = 0, o = 0; y < H; y++) for (let x = 0, i = y * 2 * w * 4; x < W; x++, i += 8) for (let c = 0; c < 4; c++, o++) { const k = i + c; to[o] = (from[k] + from[k + right] + from[k + down] + from[k + right + down] + 2) >> 2 }
+    out.push(to); w = W; h = H
+  }
+  return out
 }
 async function open(module) {
   const env = Object.fromEntries(WebAssembly.Module.imports(module).map((i) => [i.name, () => 0]))

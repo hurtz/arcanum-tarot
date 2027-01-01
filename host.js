@@ -70,7 +70,7 @@ const graphics = {
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, kind === 1 ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0)
     if (kind === 0) {
-      const n = Math.min(4, ...[gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] ?? 0])
+      const n = Math.min(small ? 2 : 4, ...[gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] ?? 0])
       t.ms = gl.createFramebuffer(); t.c = gl.createRenderbuffer(); t.d = gl.createRenderbuffer()
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.ms)
       for (const [r, f, at] of [[t.c, gl.RGBA16F, gl.COLOR_ATTACHMENT0], [t.d, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) {
@@ -149,7 +149,7 @@ function state(flags) {
 
 // ---- Painters ----
 const painters = [], jobs = new Map()
-let job = 0, painted = 0, mipsDue = false
+let job = 0, painted = 0
 const faces = ['600 1px Cinzel', '1px Federo', '1px "IM Fell English SC"', '700 1px UnifrakturCook']
 const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
 function letters(s, font, size, most, h) {
@@ -169,33 +169,33 @@ function letters(s, font, size, most, h) {
 }
 async function hire() {
   // Some hosts only let a page start workers it holds itself.
-  let make = () => new Worker('paint.js')
-  try { make().terminate() } catch { const url = URL.createObjectURL(new Blob([await (await fetch('paint.js')).text()], { type: 'text/javascript' })); make = () => new Worker(url) }
+  let make = () => new Worker('paint.js?v=feedfab659')
+  try { make().terminate() } catch { const url = URL.createObjectURL(new Blob([await (await fetch('paint.js?v=feedfab659')).text()], { type: 'text/javascript' })); make = () => new Worker(url) }
   const n = Math.max(1, Math.min(small ? 2 : 4, (navigator.hardwareConcurrency || 4) - 2))
   for (let i = 0; i < n; i++) { const w = make(); w.onmessage = finish; w.postMessage({ module }); painters.push({ w, load: 0 }) }
 }
+const arrivals = []
 function finish({ data: m }) {
   const j = jobs.get(m.id)
-  jobs.delete(m.id)
   if (!j) return
   j.painter.load--
   if (m.error) console.warn(m.error)
-  if (!m.error && j.cards === cards && !gl.isContextLost()) {
+  arrivals.push({ id: m.id, j, sides: m.sides, side: 0 })
+}
+/// Hands the graphics chip one side of one card a frame, so that no frame has to wait for more.
+function unpack() {
+  const a = arrivals[0], { j } = a, good = a.sides && j.cards === cards && !gl.isContextLost()
+  if (good) {
     gl.activeTexture(gl.TEXTURE0 + 15)
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-    ;[m.a, m.b].forEach((px, k) => {
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, cards[k])
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, j.layer, cards.w, cards.h, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
-    })
-    mipsDue = true
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, cards[a.side])
+    a.sides[a.side].forEach((px, k) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, k, 0, 0, j.layer, Math.max(1, cards.w >> k), Math.max(1, cards.h >> k), 1, gl.RGBA, gl.UNSIGNED_BYTE, px))
+    if (++a.side < 2) return
     painted++
   }
-  e.ar_painted(app, j.layer, m.error ? 0 : 1)
-}
-function mips() {
-  mipsDue = false
-  gl.activeTexture(gl.TEXTURE0 + 15)
-  for (const t of cards) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY) }
+  arrivals.shift()
+  jobs.delete(a.id)
+  e.ar_painted(app, j.layer, good ? 1 : 0)
 }
 function paint(layer, token, card, sp, sn, tp, tn, np, nn) {
   const style = f32(sp, sn).slice(), { w, h } = cards, k = w / 200, letter = Math.round(14 * k), titled = style[8] > 0
@@ -209,23 +209,24 @@ function paint(layer, token, card, sp, sn, tp, tn, np, nn) {
 }
 
 // ---- Sound ----
-let ear, port, pending = [[1, 0, 0, 0, 0]], opening = false
-async function listen() {
-  if (ear) { if (ear.state !== 'running' && !document.hidden) ear.resume(); return }
-  if (opening) return
-  opening = true
+let ear, port, pending = [[1, 0, 0, 0, 0]]
+function listen() { if (ear && ear.state !== 'running' && !document.hidden) ear.resume() }
+/// Gets the sound ready while the page is still opening, so the first touch has nothing to wait for. It starts at that touch.
+async function tune() {
   try {
     ear = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' })
-    ear.resume()
-    try { await ear.audioWorklet.addModule('sound.js') } catch { await ear.audioWorklet.addModule(URL.createObjectURL(new Blob([await (await fetch('sound.js')).text()], { type: 'text/javascript' }))) }
+    try { await ear.audioWorklet.addModule('sound.js?v=feedfab659') } catch { await ear.audioWorklet.addModule(URL.createObjectURL(new Blob([await (await fetch('sound.js?v=feedfab659')).text()], { type: 'text/javascript' }))) }
     const node = new AudioWorkletNode(ear, 'arcanum', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module, seed: crypto.getRandomValues(new Uint32Array(1))[0], first: pending } })
     node.connect(ear.destination)
     port = node.port
+    const strip = await ear.decodeAudioData(await (await fetch('sound/cards.flac?v=feedfab659')).arrayBuffer()), px = strip.getChannelData(0).slice()
+    port.postMessage({ cards: px }, [px.buffer])
   } catch (err) { console.warn('no sound here:', err) }
 }
 function sound(...m) {
-  if (port) port.postMessage(m)
-  else if (m[0] !== 0) pending = [...pending.filter((q) => q[0] !== m[0]), m]
+  // Before the first touch nothing can be heard, and nothing should be saved up to sound all at once.
+  if (port && (m[0] !== 0 || ear.state === 'running')) port.postMessage(m)
+  else if (!port && m[0] !== 0) pending = [...pending.filter((q) => q[0] !== m[0]), m]
 }
 
 // ---- Page ----
@@ -357,7 +358,7 @@ function frame(t) {
   requestAnimationFrame(frame)
   const dt = last ? (t - last) / 1000 : 0.016
   last = t
-  if (mipsDue) mips()
+  if (arrivals.length) unpack()
   e.ar_frame(app, dt)
   if (!query.get('scale')) keepPace(dt, t)
   if (painted > 5 || t - begun > 6000) document.body.classList.add('ready')
@@ -372,7 +373,7 @@ async function main() {
   canvas.addEventListener('webglcontextlost', (v) => { v.preventDefault(); alive = false; waiting() })
   canvas.addEventListener('webglcontextrestored', () => { if (!app) return location.reload(); startGraphics(); size(); tell(2); alive = true; $('boot').className = ''; last = 0; pace.times.length = 0; requestAnimationFrame(frame) })
   const fonts = Promise.all(faces.map((f) => document.fonts.load(f.replace('1px', '20px'), 'AXV')))
-  const res = await fetch('arcanum.wasm')
+  const res = await fetch('arcanum.wasm?v=feedfab659')
   if (!res.ok) throw Error('arcanum.wasm: ' + res.status)
   module = await WebAssembly.compile(await res.arrayBuffer())
   e = (await WebAssembly.instantiate(module, { env: { ...graphics, ...page } })).exports
@@ -384,6 +385,7 @@ async function main() {
   size()
   tell(1)
   hands()
+  tune()
   let due
   addEventListener('resize', () => { clearTimeout(due); due = setTimeout(size, 60) })
   calm.addEventListener?.('change', size)
