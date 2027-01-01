@@ -1,7 +1,7 @@
 // Arcanum is written in Blood (../src). This file only gives it a browser: graphics, page, sound, storage and hands.
 const $ = (id) => document.getElementById(id)
 const canvas = $('stage'), query = new URLSearchParams(location.search)
-const scans = { 1: 'rws', 2: 'marseille', 3: 'sola', 4: 'visconti' }
+const scans = { 1: 'rws', 2: 'marseille', 3: 'sola', 4: 'visconti', 5: 'thorn' }
 const coarse = matchMedia('(pointer: coarse)').matches
 let small = coarse && Math.min(screen.width, screen.height) < 600
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -199,9 +199,9 @@ function mips() {
 }
 function paint(layer, token, card, sp, sn, tp, tn, np, nn) {
   const style = f32(sp, sn).slice(), { w, h } = cards, k = w / 200, letter = Math.round(14 * k), titled = style[8] > 0
-  const set = scans[style[0]]
+  const set = card < 78 ? scans[style[0]] : style[3] === 9 && 'thorn'
   const m = { id: ++job, card, style, w, h, letter, title: letters(titled ? str(tp, tn) : '', style[7], 10 * k, 150 * k, letter), number: letters(titled ? str(np, nn) : '', style[7], 7.5 * k, 60 * k, letter) }
-  if (set && card < 78) m.scan = new URL(`decks/${set}/${String(card).padStart(2, '0')}.webp`, location.href).href
+  if (set) m.scan = new URL(`decks/${set}/${String(card).padStart(2, '0')}.webp`, location.href).href
   const painter = painters.reduce((a, b) => (b.load < a.load ? b : a))
   painter.load++
   jobs.set(m.id, { layer, painter, cards })

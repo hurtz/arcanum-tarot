@@ -1,6 +1,6 @@
 # Deck image credits
 
-All images come from Wikimedia Commons. They were cropped, straightened, scaled to 640 px wide and re-encoded as WebP; worn corners outside the printed area were filled with matching card colour.
+All images except Thorn come from Wikimedia Commons. They were cropped, straightened, scaled to 640 px wide and re-encoded as WebP; worn corners outside the printed area were filled with matching card colour.
 
 ## Rider-Waite-Smith (1909) (`rws`)
 
@@ -37,3 +37,7 @@ Licence: Public domain, except one card, below.
 Devil, Tower, Three of Swords and Knight of Coins are historically lost and are not included.
 
 King of Cups (`49.webp`): photograph by Francesco Bini (Sailko), <https://commons.wikimedia.org/wiki/File:Mazzo_colleoni-baglioni,_bonifacio_e_ambrogio_bembo,_re_di_coppe,_1455-1460_circa.jpg>, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Cropped, perspective-corrected and scaled. **This credit must be shown to users, and `49.webp` stays under CC BY-SA 4.0.**
+
+## Thorn (`thorn`)
+
+Made for Arcanum. Pictures generated with an AI image model (gpt-image-2.5-sunburst through ElevenLabs), then framed and titled by `tools/decks/thorn.py`. No third-party artwork.
