@@ -332,7 +332,26 @@ function size() {
   canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio)
   e.ar_size(app, w, h, ratio, small ? 1 : 0, calm.matches ? 1 : 0)
 }
-let last = 0, slow = 0, quick = 0
+let last = 0
+// Gives up some sharpness rather than smoothness, and takes it back when it can. Painting doesn't count, and neither
+// does a phone that is holding itself to 30 frames to save its battery: there, less sharpness buys nothing.
+const pace = { times: [], was: 0, from: 1, hold: 0, calm: 0, tried: false }
+function keepPace(dt, t) {
+  if (jobs.size || dt > 0.25 || t - begun < 3000) { pace.times.length = 0; return }
+  pace.times.push(dt)
+  if (pace.times.length < 50) return
+  const each = pace.times.sort((a, b) => a - b)[25], set = (z) => { scale = z; size() }
+  pace.times.length = 0
+  if (each > 0.024 && t > pace.hold) {
+    pace.calm = 0
+    if (!pace.was || each < pace.was * 0.9) { pace.was = each; pace.from = scale }
+    if (scale > 0.6) set(scale * 0.82)
+    else if (pace.from > scale) { pace.hold = t + 600000; pace.was = 0; set(pace.from) }
+  } else if (each <= 0.024) {
+    pace.was = 0
+    if (scale < 1 && !pace.tried && ++pace.calm > 12) { pace.calm = 0; pace.tried = true; set(Math.min(1, scale / 0.82)) }
+  }
+}
 function frame(t) {
   if (!alive) return
   requestAnimationFrame(frame)
@@ -340,11 +359,7 @@ function frame(t) {
   last = t
   if (mipsDue) mips()
   e.ar_frame(app, dt)
-  // Give up some sharpness rather than smoothness.
-  if (!query.get('scale') && dt < 0.25) {
-    slow = dt > 0.024 ? slow + 1 : Math.max(0, slow - 0.5)
-    if (slow > 45 && scale > 0.55) { slow = 0; scale *= 0.82; size() }
-  }
+  if (!query.get('scale')) keepPace(dt, t)
   if (painted > 5 || t - begun > 6000) document.body.classList.add('ready')
 }
 let begun = 0
@@ -352,6 +367,10 @@ function fail(title, why) { $('boot').innerHTML = `<h1>${title}</h1><p>${why}</p
 
 async function main() {
   if (!startGraphics()) return fail('Arcanum needs WebGL 2', 'Any current version of Chrome, Edge, Firefox or Safari has it. Try one of those, or turn on hardware acceleration.')
+  // Phones take graphics memory back whenever they like, even while this is still opening.
+  const waiting = () => setTimeout(() => { if (alive) return; if (document.hidden) return waiting(); fail('The candles went out', 'Your browser put the table away to save memory. <a href="" style="color:inherit">Light them again</a>') }, 5000)
+  canvas.addEventListener('webglcontextlost', (v) => { v.preventDefault(); alive = false; waiting() })
+  canvas.addEventListener('webglcontextrestored', () => { if (!app) return location.reload(); startGraphics(); size(); tell(2); alive = true; $('boot').className = ''; last = 0; pace.times.length = 0; requestAnimationFrame(frame) })
   const fonts = Promise.all(faces.map((f) => document.fonts.load(f.replace('1px', '20px'), 'AXV')))
   const res = await fetch('arcanum.wasm')
   if (!res.ok) throw Error('arcanum.wasm: ' + res.status)
@@ -368,11 +387,8 @@ async function main() {
   let due
   addEventListener('resize', () => { clearTimeout(due); due = setTimeout(size, 60) })
   calm.addEventListener?.('change', size)
-  canvas.addEventListener('webglcontextlost', (v) => { v.preventDefault(); alive = false })
-  canvas.addEventListener('webglcontextrestored', () => { startGraphics(); size(); tell(2); alive = true; last = 0; requestAnimationFrame(frame) })
   begun = performance.now()
-  alive = true
-  requestAnimationFrame(frame)
+  if (!gl.isContextLost()) { alive = true; requestAnimationFrame(frame) }
   window.arcanum = { get painted() { return painted }, get busy() { return jobs.size }, get scale() { return scale }, tell, step: (n) => { for (let i = 0; i < n; i++) e.ar_frame(app, 1 / 60) } }
 }
 main().catch((err) => { console.error(err); fail('The cards won’t come out', 'Something went wrong while opening Arcanum. Reloading usually fixes it.') })
