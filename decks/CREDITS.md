@@ -10,6 +10,22 @@ Source: <https://commons.wikimedia.org/wiki/Category:Rider-Waite_tarot_deck_(Ros
 
 Licence: Public domain. `back.webp` is the original Roses & Lilies back from the same set.
 
+## Tarot de Marseille, Jean Dodal (Lyon, c. 1701-1715) (`marseille`)
+
+Woodcut and stencil colour by Jean Dodal; copy in the Bibliothèque nationale de France.
+
+Source: <https://commons.wikimedia.org/wiki/Category:Tarot_de_Marseille_-_Jean_Dodal>
+
+Licence: Public domain.
+
+## Sola Busca (c. 1491) (`sola`)
+
+Engraved and hand-coloured deck, attributed to Nicola di maestro Antonio; Pinacoteca di Brera, Milan.
+
+Source: <https://commons.wikimedia.org/wiki/Category:Sola-Busca_tarot_deck>
+
+Licence: Public domain.
+
 ## Visconti-Sforza, Pierpont Morgan-Bergamo (c. 1450-1480) (`visconti`)
 
 Painted by Bonifacio Bembo and workshop, with later cards attributed to Antonio Cicognara; Morgan Library (New York), Accademia Carrara and Colleoni family (Bergamo).
