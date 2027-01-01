@@ -267,7 +267,7 @@ const page = {
     el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,0)`
     el.style.opacity = show
     el.style.maxWidth = wide ? wide.toFixed(0) + 'px' : ''
-    el.className = wide ? 'full' : ''
+    el.className = wide ? (wide < 108 ? 'full slim' : 'full') : ''
   },
   h_store(kp, kn, p, n) { try { localStorage.setItem('arcanum.' + str(kp, kn), str(p, n)) } catch {} },
   h_copy(p, n) {
